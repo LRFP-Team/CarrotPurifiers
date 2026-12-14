@@ -16,6 +16,7 @@ public final class ModuleMain extends XposedModule {
         }
 
         Carrot2AdHook.install(this, param.getClassLoader());
+        Carrot2PropCountHook.install(this, param.getClassLoader());
         log(Log.INFO, TAG, "Loaded in " + TARGET_CARROT2);
     }
 }
