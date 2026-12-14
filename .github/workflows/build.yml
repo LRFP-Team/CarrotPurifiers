@@ -21,11 +21,39 @@ jobs:
         with:
           java-version: 25
           distribution: 'temurin'
+          cache: 'gradle'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "${HOME}/.gradle/init.d"
+          cat <<'EOF' > "${HOME}/.gradle/init.d/maven-mirror.gradle"
+          def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+          def redirectMavenCentral = { repos ->
+              repos.all { repo ->
+                  if (repo instanceof MavenArtifactRepository) {
+                      def url = repo.url?.toString()
+                      if (url != null && (url.startsWith("https://repo.maven.apache.org/maven2") || url.startsWith("https://repo1.maven.org/maven2"))) {
+                          repo.setUrl(mirrorUrl)
+                      }
+                  }
+              }
+          }
+
+          gradle.beforeSettings { settings ->
+              redirectMavenCentral(settings.pluginManagement.repositories)
+              redirectMavenCentral(settings.dependencyResolutionManagement.repositories)
+          }
+
+          gradle.allprojects { proj ->
+              redirectMavenCentral(proj.buildscript.repositories)
+          }
+          EOF
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew
@@ -50,3 +78,9 @@ jobs:
           path: ${{ github.workspace }}/app/build/outputs/apk/release/${{ steps.artifact.outputs.artifact }}
           archive: false
           if-no-files-found: error
+      
+      - name: Print the home directory tree on failure
+        if: failure()
+        run: |
+          cd "${HOME}"
+          tree
