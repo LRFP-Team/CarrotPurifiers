@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">保卫萝卜净化器</string>
+    <string name="xposed_description">跳过《保卫萝卜 2》激励视频广告并直接领取奖励</string>
+</resources>

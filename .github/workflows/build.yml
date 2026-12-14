@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Make Gradle executable
+        run: chmod +x ./gradlew
+
+      - name: Build release APK
+        run: ./gradlew --no-daemon -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/36.0.0/aapt2" clean :app:assembleRelease
+        env:
+          TZ: 'Asia/Hong_Kong'
+
+      - name: Prepare the artifact
+        id: artifact
+        run: |
+          cd "${{ github.workspace }}"
+          artifact_path="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | sort -V | tail -1)"
+          test -n "${artifact_path}"
+          artifact="$(basename "${artifact_path}")"
+          echo "artifact=${artifact}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload the artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ github.workspace }}/app/build/outputs/apk/release/${{ steps.artifact.outputs.artifact }}
+          archive: false
+          if-no-files-found: error
